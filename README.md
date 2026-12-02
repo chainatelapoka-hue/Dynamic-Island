@@ -1,6 +1,6 @@
 # Dynamic Island for Android
 
-[![Android CI](https://github.com/OWNER/REPO/actions/workflows/android.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/android.yml)
+[![Android CI](https://github.com/hrxhit/Dynamic-Island/actions/workflows/android.yml/badge.svg)](https://github.com/hrxhit/Dynamic-Island/actions/workflows/android.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Min SDK](https://img.shields.io/badge/API-28%2B%20(Android%209%2B)-30D158)
 ![Offline Only](https://img.shields.io/badge/Network-Zero%20INTERNET%20Permission-black)
@@ -89,25 +89,6 @@ When installing an APK outside the Play Store on Android 13 or newer, **Notifica
    ./gradlew assembleRelease
    ```
    Output APK: `app/build/outputs/apk/release/app-release.apk`
-
----
-
-## Maintaining & Shipping Future Updates
-
-1. Implement your fix or feature on a branch and verify:
-   ```bash
-   ./gradlew testDebugUnitTest lintDebug assembleRelease
-   ```
-2. Bump `versionCode` and `versionName` inside `app/build.gradle.kts` (e.g. `versionCode = 2`, `versionName = "1.0.1"`).
-3. Document changes in `CHANGELOG.md`.
-4. Commit, tag, and push:
-   ```bash
-   git add .
-   git commit -m "Release v1.0.1"
-   git tag v1.0.1
-   git push origin main --tags
-   ```
-5. Attach `app-release.apk` to a GitHub Release for tag `v1.0.1` so users can upgrade cleanly with their existing settings preserved.
 
 ---
 
