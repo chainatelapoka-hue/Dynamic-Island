@@ -1,32 +1,69 @@
+<div align="center">
+
+<img src="docs/assets/hero-banner.jpg" alt="Dynamic Island for Android Banner" width="100%" />
+
 # Dynamic Island for Android
 
 [![Android CI](https://github.com/hrxhit/Dynamic-Island/actions/workflows/android.yml/badge.svg)](https://github.com/hrxhit/Dynamic-Island/actions/workflows/android.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Min SDK](https://img.shields.io/badge/API-28%2B%20(Android%209%2B)-30D158)
-![Offline Only](https://img.shields.io/badge/Network-Zero%20INTERNET%20Permission-black)
+[![License: MIT](https://img.shields.io/badge/License-MIT-30D158.svg)](LICENSE)
+![Min SDK](https://img.shields.io/badge/API-28%2B%20(Android%209%E2%80%9314%2B)-0A84FF)
+![Offline Only](https://img.shields.io/badge/Network-Zero%20INTERNET%20Permission-111315)
 
-A fluid, cutout-aware Dynamic Island experience for Android built with Kotlin and Jetpack Compose. Designed for hardware punch-holes (center, left, or right), 100% offline with **zero `INTERNET` permission** — your notifications, clipboard items, calls, and preferences never leave your phone.
+A fluid, cutout-aware Dynamic Island experience for Android built with Kotlin and Jetpack Compose. Engineered for hardware punch-holes (**center, left, or right**), **100% offline** with **zero `INTERNET` permission** — your notifications, OTPs, clipboard items, calls, and preferences never leave your phone.
+
+</div>
+
+---
+
+## App & Live Island Previews
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/assets/screen-overview.png" alt="Island Overview Screen" width="250" /><br />
+      <strong>Island Overview</strong><br />
+      <sub>Readiness, UPI QR, Cutout Fit &amp; Quick Summary</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/assets/screen-design-studio.png" alt="Design Studio Screen" width="250" /><br />
+      <strong>Design &amp; Live Stage</strong><br />
+      <sub>Classic / Glass / Aurora / Stealth Themes &amp; Live Pill</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/assets/screen-cutout-radar.png" alt="Cutout and Controls Screen" width="250" /><br />
+      <strong>Cutout Radar &amp; Controls</strong><br />
+      <sub>Auto Punch-Hole Detection &amp; Double-Tap QR Picker</sub>
+    </td>
+  </tr>
+</table>
+</div>
+
+---
+
+## Hardware Cutouts & Live Capsule States
+
+<div align="center">
+  <img src="docs/assets/cutouts-and-states.svg" alt="Supported Camera Cutouts and Live Capsule States" width="100%" />
+</div>
 
 ---
 
 ## Features
 
-- **Cutout-Aware Capsule Engine**: Auto-detects camera punch-hole coordinates via `DisplayCutout`, with `Auto`, `Center`, `Left`, and `Right` anchor modes plus 1dp manual fine-tuning (`X`, `Y`, `Width`, `Height`, `Corner Curve`).
-- **Live Calls & Configurable Quick Calls Dock**:
+- 🎯 **Cutout-Aware Capsule Engine**: Auto-detects camera punch-hole coordinates via `DisplayCutout`, with `Auto`, `Center`, `Left`, and `Right` anchor modes plus 1dp manual fine-tuning (`X`, `Y`, `Width`, `Height`, `Corner Curve`).
+- 🔐 **Universal OTP & Confirmation Codes**: Detects verification codes from **SMS, Truecaller, Gmail/Email apps, GitHub, Discord, and banking alerts** — shows the **host app icon** (e.g., Mail icon on email codes), displays the code directly on the compact pill (with optional `••••` masking), and gives a **1-tap Copy OTP** button when expanded.
+- 📞 **Live Calls & Configurable Quick Calls Dock**:
   - Incoming & ongoing Cellular + WhatsApp call banners with mute, speaker routing, answer, and hang-up controls.
-  - Swipe gesture opens up to 5 favorite contacts; supports **Normal Phone Call**, **WhatsApp Voice**, or **WhatsApp Video** both globally and per contact (automatically falls back to Phone Dialer if WhatsApp isn't installed or `CALL_PHONE` isn't granted).
-- **Interactive Double-Tap & Swipe Gestures**:
+  - Swipe gesture opens up to 5 favorite contacts; supports **Normal Phone Call**, **WhatsApp Voice**, or **WhatsApp Video** globally and per contact (with automatic dialer fallback).
+- 💳 **Interactive Double-Tap, Swipe & QR / UPI Launcher**:
   - Configure idle **Double-Tap**, **Swipe Left**, **Swipe Right**, and **Long-Press (Hold)** actions independently.
-  - Choose from Flashlight Toggle, **QR / Payment Scanner** (pick PhonePe, Google Pay, Paytm, BHIM, CRED, Amazon Pay, or **any installed QR/UPI app** on your device), Play/Pause Media, Focus Timer, Brightness & Volume Scrubber, Quick Calls, Drop Shelf, App Arc, or any custom app.
-- **Media Player Capsule**: Live album art ambient glow/blur backdrop, waveform visualizer, seek scrubbing, track skip, and configurable paused-media auto-hide timeout.
-- **Smart Notifications & OTP Copy**:
-  - Conversation grouping, multi-account social handle cleanup, lockscreen privacy redaction, per-app blocklist, and inline quick replies with preset chips (`👍`, `OK`, `Busy`).
-  - Automatic OTP extraction with one-tap copy and optional compact masking (`••••`).
-- **Live Activities, Drop Shelf & Utilities**:
-  - Turn-by-turn Maps navigation, active file upload/download rings, ride/delivery stage steppers, built-in Focus Timer with persistent countdown, Torch indicator, Bluetooth accessory battery popups, and a Brightness/Volume edge scrubber.
-- **Settings Backup & Local Crash Logger**:
-  - Export/Import full configuration JSON offline.
-  - Uncaught exceptions are captured strictly on-device (`filesDir/last_crash.txt`) so you can inspect or share them only if you choose.
+  - Choose from Flashlight Toggle, **QR / Payment Scanner** (pick PhonePe, Google Pay, Paytm, BHIM, CRED, Amazon Pay, or **any installed QR/UPI app**), Play/Pause Media, Focus Timer, Brightness & Volume Scrubber, Quick Calls, Drop Shelf, App Arc, or any custom app.
+- 🎵 **Media Player Capsule**: Live album art ambient glow, waveform visualizer, seek scrubbing, track skip, and configurable paused-media auto-hide timeout.
+- 💬 **Smart Notifications & Quick Reply**: Conversation grouping, multi-account social handle cleanup, lockscreen privacy redaction, per-app blocklist, and inline quick replies with preset chips (`👍`, `OK`, `Busy`).
+- 🧭 **Live Activities, Drop Shelf & Utilities**: Turn-by-turn Maps navigation, active file upload/download rings, ride/delivery stage steppers, Focus Timer countdown, Torch indicator, Bluetooth accessory battery popups, and Brightness/Volume edge scrubber.
+- 💾 **Offline Settings Backup & Local Crash Logger**: Export/Import full configuration JSON offline; uncaught exceptions stay strictly on-device (`filesDir/last_crash.txt`).
+- 🔋 **Battery-Optimized Lifecycle**: Stops Compose rendering, sets overlay views to `View.GONE`, pauses heavy notification/media parsing, and unregisters gyroscope sensors automatically when the screen turns off.
 
 ---
 
@@ -43,28 +80,38 @@ A fluid, cutout-aware Dynamic Island experience for Android built with Kotlin an
 | **Usage Access** (`PACKAGE_USAGE_STATS`) | Optional | Orders recent apps dynamically inside the App Arc switcher. |
 | **Modify System Settings** (`WRITE_SETTINGS`) | Optional | Lets the built-in Edge Scrubber adjust screen brightness. |
 
-> **Privacy Guarantee**: `AndroidManifest.xml` does **not** declare `android.permission.INTERNET`. The app has no analytics SDKs, no crash uploaders, and no servers.
+> **Privacy Guarantee**: `AndroidManifest.xml` does **not** declare `android.permission.INTERNET`. The app has no analytics SDKs, no crash uploaders, and no remote servers.
 
 ---
 
 ## First-Time Sideload Guide (Android 13+ "Restricted Settings")
 
+<details>
+<summary><strong>Click to expand step-by-step Android 13+ sideload instructions</strong></summary>
+
 When installing an APK outside the Play Store on Android 13 or newer, **Notification Access** or **Accessibility Service** toggles may initially appear greyed out ("Restricted setting"):
 
-1. Open your phone **Settings -> Apps -> Dynamic Island** (or tap **Open App Info** inside the in-app Setup Wizard).
+1. Open your phone **Settings → Apps → Dynamic Island** (or tap **Open App Info** inside the in-app Setup Wizard).
 2. Tap the **⋮** menu icon in the top-right corner.
 3. Tap **Allow restricted settings** and confirm your screen lock.
 4. Return to Dynamic Island and grant **Notification Access** / **Accessibility**.
+
+</details>
 
 ---
 
 ## Keeping Dynamic Island Alive (OEM Battery Guide)
 
-- **Xiaomi / Redmi / POCO (MIUI / HyperOS)**: App Info -> enable **Autostart**, set Battery Saver to **No restrictions**, and lock the app in Recents if needed.
-- **Vivo / iQOO (FuntouchOS / OriginOS)**: App Info -> Battery -> select **Unrestricted** / allow **High background power usage**.
-- **Oppo / Realme / OnePlus (ColorOS / OxygenOS)**: App Info -> Battery usage -> enable **Allow background activity** and **Allow auto-launch**.
-- **Samsung (OneUI)**: App Info -> Battery -> **Unrestricted**, and ensure Dynamic Island is not inside *Sleeping* or *Deep sleeping apps*.
+<details>
+<summary><strong>Click to expand brand-specific background settings (Xiaomi, Vivo, Oppo, OnePlus, Samsung, Pixel)</strong></summary>
+
+- **Xiaomi / Redmi / POCO (MIUI / HyperOS)**: App Info → enable **Autostart**, set Battery Saver to **No restrictions**, and lock the app in Recents if needed.
+- **Vivo / iQOO (FuntouchOS / OriginOS)**: App Info → Battery → select **Unrestricted** / allow **High background power usage**.
+- **Oppo / Realme / OnePlus (ColorOS / OxygenOS)**: App Info → Battery usage → enable **Allow background activity** and **Allow auto-launch**.
+- **Samsung (OneUI)**: App Info → Battery → **Unrestricted**, and ensure Dynamic Island is not inside *Sleeping* or *Deep sleeping apps*.
 - **Pixel / AOSP**: Set App Battery Usage to **Unrestricted**.
+
+</details>
 
 ---
 
@@ -76,9 +123,10 @@ When installing an APK outside the Play Store on Android 13 or newer, **Notifica
 
 ### Debug Build & Tests
 ```bash
-./gradlew testDebugUnitTest
-./gradlew lintDebug
-./gradlew assembleDebug
+git clone https://github.com/hrxhit/Dynamic-Island.git
+cd Dynamic-Island
+
+./gradlew testDebugUnitTest lintDebug assembleDebug
 ```
 
 ### Release Signed APK
