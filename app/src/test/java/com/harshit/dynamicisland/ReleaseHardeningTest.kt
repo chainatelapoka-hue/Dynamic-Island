@@ -65,7 +65,7 @@ class ReleaseHardeningTest {
         )
         val autoDims = CutoutHelper.computeAutoDimensions(leftCutout, screenWidthDp = 392f, anchorMode = CutoutAnchorMode.AUTO)
         assertEquals(-140, autoDims.xOffset)
-        assertEquals(6, autoDims.yOffset)
+        assertEquals(4, autoDims.yOffset)
 
         val centerOverride = CutoutHelper.computeAutoDimensions(leftCutout, screenWidthDp = 392f, anchorMode = CutoutAnchorMode.CENTER)
         assertEquals(0, centerOverride.xOffset)
@@ -74,7 +74,7 @@ class ReleaseHardeningTest {
         assertTrue(leftOverride.xOffset < -50)
 
         val wideDualHole = CutoutBounds(widthDp = 50f, heightDp = 28f, hasCutout = true)
-        assertTrue(wideDualHole.clearZoneDp >= 58f)
+        assertEquals(54f, wideDualHole.clearZoneDp, 0.01f)
     }
 
     @Test

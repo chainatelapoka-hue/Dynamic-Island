@@ -87,7 +87,15 @@ object LiveActivityExtractor {
     private val DOWNLOAD_NOISE_KEYWORDS = listOf(
         "downloading", "uploading", "backing up", "backup in progress", "finishing backup",
         "sending ", "receiving ", "checking for new messages", "restoring media",
-        "syncing", "exporting", "installing",
+        "syncing",
+        "upload failed",
+        "failed to upload",
+        "download failed",
+        "failed to send",
+        "couldn't upload",
+        "couldn't send",
+        "upload paused",
+        "download paused", "exporting", "installing",
         "updating", "vpn connected", "usb charging", "screenshot", "screen recording"
     )
 
@@ -122,7 +130,15 @@ object LiveActivityExtractor {
         "vpn connected",
         "screenshot",
         "screen recording",
-        "syncing"
+        "syncing",
+        "upload failed",
+        "failed to upload",
+        "download failed",
+        "failed to send",
+        "couldn't upload",
+        "couldn't send",
+        "upload paused",
+        "download paused"
     )
 
     private val UPLOAD_TRANSFER_PHRASES = listOf(
@@ -143,7 +159,10 @@ object LiveActivityExtractor {
         "sending gif",
         "sending...",
         "uploading",
-        "media upload"
+        "media upload",
+        "story upload",
+        "reel upload",
+        "message sending"
     )
 
     private val DOWNLOAD_TRANSFER_PHRASES = listOf(
@@ -191,7 +210,6 @@ object LiveActivityExtractor {
         bigText: String = ""
     ): TransferDirection {
         if ((flags and Notification.FLAG_GROUP_SUMMARY) != 0) return TransferDirection.NONE
-        if (hasMessagingStyle) return TransferDirection.NONE
         val lowerPkg = pkg.lowercase()
         if (lowerPkg in SYSTEM_NOISY_TRANSFER_PACKAGES || lowerPkg == MAPS_PACKAGE || lowerPkg in CLOCK_PACKAGES || lowerPkg in DELIVERY_RIDE_PACKAGES) {
             return TransferDirection.NONE
@@ -200,26 +218,27 @@ object LiveActivityExtractor {
             return TransferDirection.NONE
         }
         val combined = "$title $text $subText $bigText".trim()
-        if (combined.isBlank()) return TransferDirection.NONE
 
         val isOngoing = (flags and Notification.FLAG_ONGOING_EVENT) != 0
         val hasProgressBar = maxProgress > 0 || isIndeterminate
-        if (category == Notification.CATEGORY_MESSAGE && !hasProgressBar && !isOngoing) {
+        if ((hasMessagingStyle || category == Notification.CATEGORY_MESSAGE) && !hasProgressBar) {
             return TransferDirection.NONE
         }
-        if (maxProgress > 0 && curProgress >= maxProgress && !isOngoing) {
+        if (maxProgress > 0 && curProgress >= maxProgress && !isIndeterminate) {
             return TransferDirection.NONE
         }
 
         val lower = combined.lowercase()
         if (TRANSFER_NOISE_PHRASES.any { lower.contains(it) }) return TransferDirection.NONE
 
+        val hasTransferSignal = isOngoing || hasProgressBar || category == Notification.CATEGORY_PROGRESS
+        if (!hasTransferSignal) return TransferDirection.NONE
         if (UPLOAD_TRANSFER_PHRASES.any { lower.contains(it) }) return TransferDirection.UPLOAD
         if (lower.contains("sending message") && (hasProgressBar || isOngoing)) return TransferDirection.UPLOAD
         if (DOWNLOAD_TRANSFER_PHRASES.any { lower.contains(it) }) return TransferDirection.DOWNLOAD
 
         val isProgressCategory = category == Notification.CATEGORY_PROGRESS
-        if (hasProgressBar && (isProgressCategory || isOngoing)) {
+        if (hasProgressBar && (isProgressCategory || isOngoing || lower.contains("upload") || lower.contains("download"))) {
             if (LIVE_TRACKING_KEYWORDS.any { lower.contains(it) }) return TransferDirection.NONE
             if (lower.contains("upload") || lower.contains("sending")) return TransferDirection.UPLOAD
             if (isProgressCategory || lower.contains("download") || lower.contains("%") ||
@@ -333,26 +352,9 @@ object LiveActivityExtractor {
         val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.trim() ?: ""
         val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim() ?: ""
 
-        if (rawTitle.isBlank() && rawText.isBlank() && bigText.isBlank()) return null
-
         val appName = ImageUtils.getAppLabel(context, pkg, fallback = "Live")
 
         val appIcon = ImageUtils.getAppIconBitmap(context, pkg, sizePx = 64)
-        var iconBitmap: Bitmap? = null
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            try {
-                iconBitmap = notification.getLargeIcon()?.loadDrawable(context)?.let {
-                    ImageUtils.drawableToBitmap(it, sizePx = 128)
-                }
-            } catch (_: Exception) {
-            }
-        }
-        if (iconBitmap == null) {
-            @Suppress("DEPRECATION")
-            val rawExtra = extras.getParcelable(Notification.EXTRA_LARGE_ICON) as? Bitmap
-            iconBitmap = ImageUtils.scaleDownBitmap(rawExtra, maxSizePx = 128)
-        }
-
         val maxProgress = extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
         val curProgress = extras.getInt(Notification.EXTRA_PROGRESS, 0)
         val isIndeterminate = extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
@@ -394,11 +396,12 @@ object LiveActivityExtractor {
                 .firstNotNullOfOrNull { PERCENT_REGEX.find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
                 ?.coerceIn(0, 100)
             val pct = when {
-                maxProgress > 0 -> ((curProgress * 100f) / maxProgress).toInt().coerceIn(0, 100)
+                maxProgress > 0 && !isIndeterminate -> ((curProgress * 100f) / maxProgress).toInt().coerceIn(0, 100)
                 regexPct != null -> regexPct
                 else -> null
             }
-            val effectiveTransferProgress = progress ?: pct?.let { it / 100f }
+            val effectiveTransferProgress = pct?.let { it / 100f }
+            if (pct == 100 && !isIndeterminate) return null
             val cleanText = PAREN_PERCENT_CLEAN_REGEX.replace(rawText.ifBlank { bigText }, "").trim()
             val cleanTitle = PAREN_PERCENT_CLEAN_REGEX.replace(rawTitle, "").trim()
             val titleIsGenericApp = cleanTitle.isBlank() || cleanTitle.equals(appName, ignoreCase = true)
@@ -412,6 +415,7 @@ object LiveActivityExtractor {
             }
             val transferAccent = when {
                 isUpload && pkg.lowercase().contains("whatsapp") -> 0xFF25D366.toInt()
+                isUpload && pkg == "com.instagram.android" -> 0xFFFF78AD.toInt()
                 isUpload -> 0xFF34D399.toInt()
                 else -> 0xFF38BDF8.toInt()
             }
@@ -420,10 +424,10 @@ object LiveActivityExtractor {
                 packageName = pkg,
                 appName = appName,
                 badgeLabel = if (isUpload) "SENDING" else "DOWNLOAD",
-                etaChip = pct?.let { "$it%" } ?: if (isUpload) "UP" else "DL",
+                etaChip = pct?.let { "$it%" }.orEmpty(),
                 primaryInstruction = primary,
                 secondaryMeta = secondary,
-                iconBitmap = iconBitmap,
+                iconBitmap = appIcon,
                 appIcon = appIcon,
                 accentColorArgb = transferAccent,
                 progress = effectiveTransferProgress,
@@ -434,6 +438,23 @@ object LiveActivityExtractor {
                 actions = actions,
                 contentIntent = notification.contentIntent
             )
+        }
+
+        if (rawTitle.isBlank() && rawText.isBlank() && bigText.isBlank()) return null
+
+        var iconBitmap: Bitmap? = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                iconBitmap = notification.getLargeIcon()?.loadDrawable(context)?.let {
+                    ImageUtils.drawableToBitmap(it, sizePx = 128)
+                }
+            } catch (_: Exception) {
+            }
+        }
+        if (iconBitmap == null) {
+            @Suppress("DEPRECATION")
+            val rawExtra = extras.getParcelable(Notification.EXTRA_LARGE_ICON) as? Bitmap
+            iconBitmap = ImageUtils.scaleDownBitmap(rawExtra, maxSizePx = 128)
         }
 
         val parsed = parseDisplayStrings(

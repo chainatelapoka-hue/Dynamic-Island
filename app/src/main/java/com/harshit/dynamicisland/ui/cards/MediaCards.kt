@@ -294,7 +294,6 @@ fun MediaDropdownContent(
                         text = (media?.appName?.takeIf { it.isNotBlank() } ?: "MEDIA").uppercase(),
                         color = Color(0xFFA1A1AA),
                         fontSize = 9.5.sp,
-                        fontFamily = FontFamily.Monospace,
                         letterSpacing = 0.7.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -421,7 +420,6 @@ fun MediaDropdownContent(
                     text = MediaSessionTracker.formatDurationMs(displayPosMs),
                     color = Color(0xFFA1A1AA),
                     fontSize = 9.5.sp,
-                    fontFamily = FontFamily.Monospace,
                     style = TextStyle(fontFeatureSettings = "tnum")
                 )
                 MediaProgressScrubber(
@@ -446,7 +444,6 @@ fun MediaDropdownContent(
                     text = "-${MediaSessionTracker.formatDurationMs(remainingMs)}",
                     color = Color(0xFF8E8E93),
                     fontSize = 9.5.sp,
-                    fontFamily = FontFamily.Monospace,
                     style = TextStyle(fontFeatureSettings = "tnum")
                 )
             }
@@ -589,7 +586,6 @@ fun MediaDropdownContent(
                 text = "${(volFrac * 100).roundToInt()}%",
                 color = Color(0xFFA1A1AA),
                 fontSize = 9.5.sp,
-                fontFamily = FontFamily.Monospace,
                 style = TextStyle(fontFeatureSettings = "tnum"),
                 modifier = Modifier.width(30.dp)
             )

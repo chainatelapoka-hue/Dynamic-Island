@@ -99,10 +99,10 @@ import kotlin.math.roundToInt
 
 private val ARC_HALO_SWEEP = listOf(
     Color(0xFFF8FAFC),
-    Color(0xFF7DD3FC),
-    Color(0xFF4F46E5),
-    Color(0xFF7C3AED),
-    Color(0xFF38BDF8),
+    Color(0xFFF4F4F5),
+    Color(0xFFE4E4E7),
+    Color(0xFFC8C8CF),
+    Color(0xFFA1A1A8),
     Color(0xFFF8FAFC)
 )
 
@@ -180,7 +180,6 @@ fun AppSwitcherArcContent(
                         text = "ARC SWITCHER",
                         color = Color(0xFFA1A1AA),
                         fontSize = 9.5.sp,
-                        fontFamily = FontFamily.Monospace,
                         letterSpacing = 0.7.sp,
                         maxLines = 1
                     )
@@ -192,7 +191,6 @@ fun AppSwitcherArcContent(
                         text = if (hoveredApp != null) hoveredApp.label.uppercase().take(10) else "${apps.size} APPS",
                         color = if (hoveredApp != null) Color(0xFF7DD3FC) else Color(0xFF71717A),
                         fontSize = 9.sp,
-                        fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1
                     )
@@ -458,7 +456,6 @@ fun DropShelfContent(
                         text = "DROP SHELF",
                         color = Color(0xFFA1A1AA),
                         fontSize = 9.5.sp,
-                        fontFamily = FontFamily.Monospace,
                         letterSpacing = 0.7.sp,
                         maxLines = 1
                     )
@@ -493,7 +490,6 @@ fun DropShelfContent(
                                 text = "GRAB",
                                 color = Color(0xFFE0E7FF),
                                 fontSize = 8.5.sp,
-                                fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -581,7 +577,6 @@ fun DropShelfContent(
                                 text = if (isCopied) "Copied ✓" else item.previewLabel,
                                 color = if (isCopied) Color(0xFF4ADE80) else accent,
                                 fontSize = 9.sp,
-                                fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1
                             )
@@ -680,7 +675,6 @@ fun EdgeScrubberContent(
                     text = "DISPLAY",
                     color = if (brActive) Color(0xFFFDE68A) else Color(0xFF9898A2),
                     fontSize = 9.5.sp,
-                    fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.7.sp
                 )
@@ -691,7 +685,6 @@ fun EdgeScrubberContent(
                         text = "MEDIA",
                         color = if (volActive) Color(0xFF7DD3FC) else Color(0xFF9898A2),
                         fontSize = 9.5.sp,
-                        fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.7.sp
                     )
@@ -839,7 +832,6 @@ private fun ScrubberBarCard(
                 text = percentText,
                 color = Color.White,
                 fontSize = 11.sp,
-                fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 style = TextStyle(
                     fontFeatureSettings = "tnum",

@@ -21,7 +21,7 @@ data class CutoutBounds(
      * Ideal clear exclusion width around camera hole (physical lens + tight glass margin).
      */
     val clearZoneDp: Float
-        get() = (widthDp + 9f).coerceIn(28f, 64f)
+        get() = if (hasCutout) widthDp + 4f else 30f
 }
 
 object CutoutHelper {
@@ -39,7 +39,7 @@ object CutoutHelper {
             CutoutAnchorMode.RIGHT -> ((screenWidthDp * 0.28f).roundToInt()).coerceIn(24, 180)
         }
         val idleHeight = if (bounds.hasCutout) {
-            (bounds.heightDp + 4f).roundToInt().coerceIn(24, 38)
+            (bounds.heightDp + 4f).roundToInt().coerceAtLeast(28)
         } else {
             28
         }
@@ -49,7 +49,7 @@ object CutoutHelper {
             64
         }
         val yOffset = if (bounds.hasCutout) {
-            bounds.topDp.roundToInt().coerceIn(2, 16)
+            (bounds.topDp - (idleHeight - bounds.heightDp) / 2f).roundToInt().coerceAtLeast(0)
         } else {
             6
         }
@@ -82,7 +82,11 @@ object CutoutHelper {
         windowLeftPx: Int = 0
     ): CutoutBounds {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && cutout != null && density > 0f) {
-            val rect = cutout.boundingRects.firstOrNull { !it.isEmpty }
+            val rect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                cutout.boundingRectTop.takeUnless { it.isEmpty }
+            } else {
+                cutout.boundingRects.firstOrNull { !it.isEmpty && it.top == 0 }
+            }
             if (rect != null) {
                 val screenCenterPx = displayWidthPx / 2f
                 val cutoutCenterPx = ((rect.left + rect.right) / 2f) + windowLeftPx

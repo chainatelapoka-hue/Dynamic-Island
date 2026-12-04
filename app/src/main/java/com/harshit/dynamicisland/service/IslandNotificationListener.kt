@@ -69,6 +69,7 @@ class IslandNotificationListener : NotificationListenerService() {
 
     private enum class QueuedNotifKind { CALL, LIVE, REGULAR }
     private data class QueuedNotifTask(val sbn: StatusBarNotification, val kind: QueuedNotifKind, val isMissedCall: Boolean = false)
+    private val pendingLiveUpdates = mutableMapOf<String, StatusBarNotification>()
     private var notifChannel: Channel<QueuedNotifTask>? = null
 
     @Volatile
@@ -79,7 +80,16 @@ class IslandNotificationListener : NotificationListenerService() {
     private fun startNotifWorker() {
         notifWorkerJob?.cancel()
         notifChannel?.close()
-        val channel = Channel<QueuedNotifTask>(capacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+        pendingLiveUpdates.clear()
+        val channel = Channel<QueuedNotifTask>(
+            capacity = 64,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST,
+            onUndeliveredElement = { task ->
+                if (pendingLiveUpdates[task.sbn.key] === task.sbn) {
+                    pendingLiveUpdates.remove(task.sbn.key)
+                }
+            }
+        )
         notifChannel = channel
         notifWorkerJob = serviceScope.launch {
             for (task in channel) {
@@ -166,14 +176,18 @@ class IslandNotificationListener : NotificationListenerService() {
             reconcileActiveCallsNow()
         }
 
-        // Ongoing Live Activities (Google Maps Navigation, Timers, Rides/Delivery, Media Transfers)
         if (sbn.packageName != packageName) {
-            if (appearance.enableLiveActivities && LiveActivityExtractor.isSupportedOngoing(sbn)) {
-                notifChannel?.trySend(QueuedNotifTask(sbn, QueuedNotifKind.LIVE))
+            if (appearance.enableLiveActivities && sbn.packageName !in appearance.blockedNotifPackages &&
+                LiveActivityExtractor.isSupportedOngoing(sbn)
+            ) {
+                pendingLiveUpdates[sbn.key] = sbn
+                if (notifChannel?.trySend(QueuedNotifTask(sbn, QueuedNotifKind.LIVE))?.isSuccess != true) {
+                    pendingLiveUpdates.remove(sbn.key)
+                }
                 return
-            } else if (controller.visibleActivities.value.any { it.id == "live_${sbn.key}" }) {
-                controller.dismissActivity("live_${sbn.key}")
             }
+            pendingLiveUpdates.remove(sbn.key)
+            controller.dismissActivity("live_${sbn.key}")
         }
 
         if (!appearance.enableNotifications || sbn.packageName in appearance.blockedNotifPackages) {
@@ -244,10 +258,16 @@ class IslandNotificationListener : NotificationListenerService() {
                 }
             }
             QueuedNotifKind.LIVE -> {
+                if (pendingLiveUpdates[sbn.key] !== sbn) return
                 val live = withContext(Dispatchers.Default) {
                     LiveActivityExtractor.extract(this@IslandNotificationListener, sbn)
-                } ?: return
-                if (!isListenerBound) return
+                }
+                if (!isListenerBound || pendingLiveUpdates[sbn.key] !== sbn) return
+                pendingLiveUpdates.remove(sbn.key)
+                if (live == null) {
+                    controller.dismissActivity("live_${sbn.key}")
+                    return
+                }
                 controller.postActivity(
                     IslandActivity(
                         id = "live_${sbn.key}",
@@ -344,6 +364,8 @@ class IslandNotificationListener : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         if (sbn == null || !isListenerBound) return
+        pendingLiveUpdates.remove(sbn.key)
+        controller.dismissActivity("live_${sbn.key}")
         val callId = "call_${sbn.key}"
         controller.dismissActivity(callId)
         if (controller.hasActiveRealCall()) {
@@ -360,7 +382,6 @@ class IslandNotificationListener : NotificationListenerService() {
                 scheduleIdleNotificationSummaryRefresh()
             }
         } else {
-            controller.dismissActivity("live_${sbn.key}")
             controller.dismissActivity("notif_${sbn.key}")
             if (NotificationExtractor.isIdleAmbientCandidate(sbn, packageName) || isKeyInIdlePreview(sbn.key)) {
                 scheduleIdleNotificationSummaryRefresh()

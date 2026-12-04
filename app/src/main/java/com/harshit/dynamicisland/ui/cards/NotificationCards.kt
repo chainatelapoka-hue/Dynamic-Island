@@ -90,23 +90,24 @@ import com.harshit.dynamicisland.engine.IslandActivity
 import com.harshit.dynamicisland.engine.NotificationMessageItem
 import com.harshit.dynamicisland.feature.notifications.NotificationExtractor
 import com.harshit.dynamicisland.ui.CutoutSplitRow
+import com.harshit.dynamicisland.ui.IslandVisualTokens
 import com.harshit.dynamicisland.ui.components.ChipButton
 import com.harshit.dynamicisland.ui.components.performIslandHaptic
 import com.harshit.dynamicisland.ui.components.rememberSafeImageBitmap
 import kotlinx.coroutines.delay
 
 private val GROUP_SENDER_PALETTE = listOf(
-    Color(0xFF7DD3FC), // Arctic Sky
-    Color(0xFF6EE7B7), // Sage Emerald
-    Color(0xFFFDA4AF), // Warm Coral Rose
-    Color(0xFFFCD34D), // Champagne Gold
-    Color(0xFFC4B5FD), // Velvet Lavender
-    Color(0xFF67E8F9)  // Cool Frost Cyan
+    IslandVisualTokens.infoHighlight,
+    IslandVisualTokens.whatsapp,
+    IslandVisualTokens.instagram,
+    IslandVisualTokens.warningHighlight,
+    Color(0xFFB4A0F5),
+    Color(0xFF69C8C1)
 )
 
 internal fun senderHighlightColor(sender: String): Color {
     val clean = sender.trim().lowercase()
-    if (clean == "you" || clean == "me") return Color(0xFF94A3B8)
+    if (clean == "you" || clean == "me") return IslandVisualTokens.secondaryText
     val h = clean.hashCode()
     val idx = ((h % GROUP_SENDER_PALETTE.size) + GROUP_SENDER_PALETTE.size) % GROUP_SENDER_PALETTE.size
     return GROUP_SENDER_PALETTE[idx]
@@ -205,7 +206,12 @@ private fun formatCleanSender(raw: String, compact: Boolean = false): String {
     return formatCompactNotificationSender(cleaned)
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+internal fun notificationAppAccent(packageName: String?, fallback: Color): Color = when (packageName) {
+    "com.whatsapp", "com.whatsapp.w4b" -> IslandVisualTokens.whatsapp
+    "com.instagram.android" -> IslandVisualTokens.instagram
+    else -> fallback
+}
+
 @Composable
 fun NotificationDualWingContent(
     activity: IslandActivity,
@@ -222,12 +228,9 @@ fun NotificationDualWingContent(
     val badgeBitmap = if (preferHostAppIcon) (payload?.appIcon ?: payload?.avatar) else (payload?.avatar ?: payload?.appIcon)
     val badgeImage = rememberSafeImageBitmap(badgeBitmap)
     val count = payload?.messageCount ?: 1
-    val isWhatsApp = payload?.packageName?.contains("whatsapp", ignoreCase = true) == true
-    val badgeAccent = when {
-        otpCode != null -> Color(0xFF30D158)
-        isWhatsApp -> Color(0xFF25D366)
-        else -> accentColor
-    }
+    val groupTitle = payload?.conversationTitle.orEmpty().takeUnless { isRedacted || otpCode != null }.orEmpty()
+    val senderColor = notificationAppAccent(payload?.packageName, Color.White)
+    val badgeAccent = if (otpCode != null) Color(0xFF30D158) else notificationAppAccent(payload?.packageName, accentColor)
     val compactRawSender = payload?.senderName?.let { NotificationExtractor.sanitizeSenderLabel(it) }?.takeIf { it.isNotBlank() }
         ?: NotificationExtractor.sanitizeSenderLabel(activity.content.title).ifBlank { activity.content.appName }
     val senderTitle = if (isRedacted) {
@@ -286,16 +289,27 @@ fun NotificationDualWingContent(
                     )
                 }
                 Spacer(Modifier.width(4.dp))
-                Text(
-                    text = senderTitle,
-                    color = Color.White,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.2).sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
+                Column(Modifier.weight(1f, fill = false)) {
+                    if (groupTitle.isNotBlank()) {
+                        Text(
+                            text = groupTitle,
+                            color = Color(0xFFD4D4D8),
+                            fontSize = 9.sp,
+                            lineHeight = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Text(
+                        text = senderTitle,
+                        color = senderColor,
+                        fontSize = IslandVisualTokens.compactTitleSize,
+                        lineHeight = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         },
         rightContent = {
@@ -319,7 +333,7 @@ fun NotificationDualWingContent(
             } else {
                 // Fixed-size SizeTransform prevents 120Hz layout bounce while consecutive messages slide cleanly
                 AnimatedContent(
-                    targetState = Pair(latestText, count),
+                    targetState = latestText,
                     transitionSpec = {
                         (slideInVertically(tween(200, easing = FastOutSlowInEasing)) { h -> (h * 0.85f).toInt() } +
                             fadeIn(tween(180, easing = FastOutSlowInEasing))) togetherWith
@@ -328,11 +342,11 @@ fun NotificationDualWingContent(
                             SizeTransform(clip = true) { _, _ -> snap() }
                     },
                     label = "compactMessageSlide"
-                ) { (msgText, _) ->
+                ) { msgText ->
                     Text(
                         text = msgText,
-                        color = if (otpCode != null) Color(0xFF30D158) else Color(0xFFF4F4F6),
-                        fontSize = if (otpCode != null) 12.sp else 11.5.sp,
+                        color = if (otpCode != null) Color(0xFF30D158) else IslandVisualTokens.primaryText,
+                        fontSize = if (otpCode != null) 12.sp else IslandVisualTokens.compactBodySize,
                         fontFamily = if (otpCode != null) FontFamily.Monospace else FontFamily.Default,
                         fontWeight = if (otpCode != null) FontWeight.Bold else FontWeight.SemiBold,
                         style = if (otpCode != null) TextStyle(fontFeatureSettings = "tnum", letterSpacing = 0.8.sp) else TextStyle(letterSpacing = (-0.1).sp),
@@ -366,8 +380,7 @@ fun NotificationDropdownContent(
     val payload = activity.content.notificationPayload
     val appIconBitmap = payload?.appIcon
 
-    val isWhatsApp = payload?.packageName?.contains("whatsapp", ignoreCase = true) == true
-    val effectiveAccent = if (isWhatsApp) Color(0xFF25D366) else accentColor
+    val effectiveAccent = notificationAppAccent(payload?.packageName, accentColor)
 
     var sentStatusText by remember(activity.id) { mutableStateOf<String?>(null) }
     var typedReply by remember(activity.id) { mutableStateOf("") }
@@ -404,10 +417,13 @@ fun NotificationDropdownContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .clip(RoundedCornerShape(20.dp))
+            .background(IslandVisualTokens.surfaceSubtle)
+            .border(0.7.dp, IslandVisualTokens.hairline, RoundedCornerShape(20.dp))
             .padding(
                 start = 16.dp,
                 end = 16.dp,
-                top = 5.dp,
+                top = 8.dp,
                 bottom = if (hasCarouselDots) 18.dp else 10.dp
             )
     ) {
@@ -536,8 +552,8 @@ fun NotificationDropdownContent(
                 ) {
                     Text(
                         text = headerDisplayTitle,
-                        color = Color.White,
-                        fontSize = 15.sp,
+                        color = if (cleanGroupTitle == null) notificationAppAccent(payload?.packageName, Color.White) else Color.White,
+                        fontSize = IslandVisualTokens.expandedTitleSize,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = (-0.2).sp,
                         maxLines = 1,
@@ -615,10 +631,13 @@ fun NotificationDropdownContent(
                 senderRuns.forEach { run ->
                     val bodyColor = if (run.includesLatest) Color(0xFFF8FAFC) else Color(0xFFD6DCE6)
                     if (showItemSender && run.sender.isNotBlank()) {
-                        val memberColor = senderHighlightColor(run.sender)
+                        val memberColor = notificationAppAccent(payload?.packageName, senderHighlightColor(run.sender))
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (run.includesLatest) effectiveAccent.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.035f))
+                                .padding(horizontal = 10.dp, vertical = 7.dp)
                                 .height(IntrinsicSize.Min),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -647,7 +666,7 @@ fun NotificationDropdownContent(
                                     Text(
                                         text = lineText,
                                         color = bodyColor,
-                                        fontSize = 13.sp,
+                        fontSize = IslandVisualTokens.expandedBodySize,
                                         lineHeight = 17.sp,
                                         maxLines = 4,
                                         overflow = TextOverflow.Ellipsis
@@ -657,7 +676,11 @@ fun NotificationDropdownContent(
                         }
                     } else {
                         Column(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color.White.copy(alpha = 0.035f))
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             run.lines.forEach { lineText ->
@@ -903,14 +926,8 @@ fun NotificationDropdownContent(
         AnimatedContent(
             targetState = actionBarKey,
             transitionSpec = {
-                (fadeIn(tween(185, easing = FastOutSlowInEasing)) +
-                    slideInVertically(tween(195, easing = FastOutSlowInEasing)) { h ->
-                        if (targetState > initialState) (h * 0.25f).toInt() else -(h * 0.25f).toInt()
-                    }) togetherWith
-                    (fadeOut(tween(115, easing = FastOutLinearInEasing)) +
-                        slideOutVertically(tween(120, easing = FastOutLinearInEasing)) { h ->
-                            if (targetState > initialState) -(h * 0.22f).toInt() else (h * 0.22f).toInt()
-                        }) using SizeTransform(clip = false)
+                (fadeIn(tween(130)) togetherWith fadeOut(tween(90))) using
+                    SizeTransform(clip = true) { _, _ -> snap() }
             },
             label = "notifActionSlotMorph"
         ) { modeKey ->
@@ -921,9 +938,9 @@ fun NotificationDropdownContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(34.dp)
-                            .clip(RoundedCornerShape(17.dp))
-                            .background(Color(0xFF0E0F14))
-                            .border(0.85.dp, effectiveAccent.copy(alpha = 0.55f), RoundedCornerShape(17.dp))
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(IslandVisualTokens.replySurface)
+                            .border(0.75.dp, effectiveAccent.copy(alpha = 0.32f), RoundedCornerShape(18.dp))
                             .padding(start = 14.dp, end = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1051,9 +1068,9 @@ fun NotificationDropdownContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(34.dp)
-                            .clip(RoundedCornerShape(17.dp))
-                            .background(Color(0xFF0E0F14))
-                            .border(0.7.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(17.dp))
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(IslandVisualTokens.replySurface)
+                            .border(0.7.dp, IslandVisualTokens.hairline, RoundedCornerShape(18.dp))
                             .clickable {
                                 performIslandHaptic(view, hapticsEnabled, HapticFeedbackConstants.KEYBOARD_TAP)
                                 onToggleInlineReply(true)

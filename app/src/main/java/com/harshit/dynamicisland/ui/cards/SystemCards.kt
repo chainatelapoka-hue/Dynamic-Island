@@ -21,6 +21,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -78,7 +80,6 @@ import com.harshit.dynamicisland.engine.IdleStatusRepository
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -116,6 +117,7 @@ import com.harshit.dynamicisland.feature.utilities.BuiltInUtilitiesManager
 import com.harshit.dynamicisland.ui.CutoutSplitRow
 import com.harshit.dynamicisland.ui.components.ChipButton
 import com.harshit.dynamicisland.ui.components.RingProgressIndicator
+import com.harshit.dynamicisland.ui.IslandVisualTokens
 import com.harshit.dynamicisland.ui.components.performIslandHaptic
 import com.harshit.dynamicisland.ui.components.rememberSafeImageBitmap
 
@@ -377,7 +379,7 @@ fun LiveActivityDualWingContent(
     isRedacted: Boolean = false
 ) {
     val live = activity.content.livePayload
-    val badgeImage = rememberSafeImageBitmap(if (isRedacted) live?.appIcon else (live?.iconBitmap ?: live?.appIcon))
+    val badgeImage = rememberSafeImageBitmap(if (isRedacted || live?.isTransfer == true) live?.appIcon else (live?.iconBitmap ?: live?.appIcon))
     val etaLabel = if (isRedacted) "" else (live?.etaChip?.ifBlank { activity.content.extraText } ?: activity.content.extraText)
     val instruction = if (isRedacted) {
         live?.appName?.ifBlank { "Live Update" } ?: "Live Update"
@@ -387,10 +389,10 @@ fun LiveActivityDualWingContent(
     val isTransfer = !isRedacted && live?.isTransfer == true
     val isUpload = live?.isUpload == true
     val rawTransferProgress = if (isRedacted) null else (live?.progress ?: activity.content.progress)
-    val animatedTransferProgress by animateFloatAsState(
-        targetValue = (rawTransferProgress ?: 0.25f).coerceIn(0f, 1f),
+    val animatedTransferProgress = animateFloatAsState(
+        targetValue = (rawTransferProgress ?: 0f).coerceIn(0f, 1f),
         animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-        label = "transferRingProgress"
+        label = "transferBarProgress"
     )
 
     CutoutSplitRow(
@@ -400,7 +402,7 @@ fun LiveActivityDualWingContent(
         horizontalPadding = 9.dp,
         leftContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isTransfer) {
+                if (isTransfer && badgeImage == null) {
                     Box(
                         modifier = Modifier
                             .size(19.dp)
@@ -440,12 +442,12 @@ fun LiveActivityDualWingContent(
                         )
                     }
                 }
-                if (etaLabel.isNotBlank() && instruction.isNotBlank()) {
+                if (isTransfer || (etaLabel.isNotBlank() && instruction.isNotBlank())) {
                     Spacer(Modifier.width(5.dp))
                     Text(
-                        text = instruction,
-                        color = Color.White,
-                        fontSize = 11.sp,
+                        text = if (isTransfer) live?.appName ?: activity.content.appName else instruction,
+                        color = if (isTransfer) accentColor else Color.White,
+                        fontSize = IslandVisualTokens.compactTitleSize,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -455,24 +457,39 @@ fun LiveActivityDualWingContent(
         },
         rightContent = {
             if (isTransfer) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RingProgressIndicator(
-                        progress = animatedTransferProgress,
-                        ringColor = accentColor,
-                        trackColor = Color.White.copy(alpha = 0.16f),
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    if (etaLabel.isNotBlank()) {
-                        Spacer(Modifier.width(4.dp))
+                Column(horizontalAlignment = Alignment.End) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (isUpload) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward,
+                            contentDescription = if (isUpload) "Uploading" else "Downloading",
+                            tint = accentColor,
+                            modifier = Modifier.size(11.dp)
+                        )
                         Text(
-                            text = etaLabel,
+                            text = etaLabel.ifBlank { if (isUpload) "Sending" else "Downloading" },
                             color = accentColor,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = IslandVisualTokens.compactBodySize,
+                            fontWeight = FontWeight.SemiBold,
                             style = TextStyle(fontFeatureSettings = "tnum"),
                             maxLines = 1
                         )
+                    }
+                    if (rawTransferProgress != null) {
+                        Spacer(Modifier.height(3.dp))
+                    Canvas(Modifier.width(48.dp).height(3.dp)) {
+                            val start = Offset(1.dp.toPx(), center.y)
+                            val end = Offset(size.width - 1.dp.toPx(), center.y)
+                            drawLine(accentColor.copy(alpha = 0.20f), start, end, 2.dp.toPx(), StrokeCap.Round)
+                            val fraction = animatedTransferProgress.value
+                            if (fraction > 0f) {
+                                val progressEnd = Offset(start.x + (end.x - start.x) * fraction, center.y)
+                                drawLine(accentColor.copy(alpha = 0.22f), start, progressEnd, 4.dp.toPx(), StrokeCap.Round)
+                                drawLine(accentColor, start, progressEnd, 2.dp.toPx(), StrokeCap.Round)
+                            }
+                        }
                     }
                 }
             } else if (etaLabel.isNotBlank()) {
@@ -1415,231 +1432,208 @@ fun IdleAmbientDualWingContent(
             }
         },
         rightContent = {
-            val rightBadgesState = IdleRightBadgesKey(
-                missedCalls = status.missedCallCount,
-                waCount = status.whatsappUnreadCount,
-                igCount = status.instagramUnreadCount,
-                otherCount = status.otherUnreadCount,
-                torchActive = status.isTorchOn,
-                hotspotOnRight = status.isHotspotEnabled && !showHotspotOnLeft,
-                locationOn = status.isLocationEnabled,
-                btActive = status.isBluetoothAudioConnected,
-                saverActive = status.isPowerSaveMode,
-                batteryBucket = status.batteryPercent / 10
-            )
-            AnimatedContent(
-                targetState = rightBadgesState,
-                transitionSpec = {
-                    (fadeIn(tween(155, easing = FastOutSlowInEasing)) +
-                        scaleIn(initialScale = 0.78f, animationSpec = spring(dampingRatio = 0.76f, stiffness = 540f))) togetherWith
-                        (fadeOut(tween(95, easing = FastOutLinearInEasing)) +
-                            scaleOut(targetScale = 0.78f, animationSpec = tween(95, easing = FastOutLinearInEasing)))
-                },
-                label = "idleRightNotifMorph"
-            ) { counts ->
-                val missedCalls = counts.missedCalls
-                val waCount = counts.waCount
-                val igCount = counts.igCount
-                val otherCount = counts.otherCount
-                val torchActive = counts.torchActive
-                val hotspotOnRight = counts.hotspotOnRight
-                val locationOn = counts.locationOn
-                val btActive = counts.btActive
-                val saverActive = counts.saverActive
-                val badgeCount = (if (missedCalls > 0) 1 else 0) +
-                    (if (waCount > 0) 1 else 0) +
-                    (if (igCount > 0) 1 else 0)
+            val missedCalls = status.missedCallCount
+            val waCount = status.whatsappUnreadCount
+            val igCount = status.instagramUnreadCount
+            val otherCount = status.otherUnreadCount
+            val torchActive = status.isTorchOn
+            val hotspotOnRight = status.isHotspotEnabled && !showHotspotOnLeft
+            val locationOn = status.isLocationEnabled
+            val btActive = status.isBluetoothAudioConnected
+            val saverActive = status.isPowerSaveMode
+            val badgeCount = (if (missedCalls > 0) 1 else 0) +
+                (if (waCount > 0) 1 else 0) +
+                (if (igCount > 0) 1 else 0)
 
-                when {
-                    badgeCount >= 2 -> {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(if (badgeCount >= 3) 2.dp else 3.dp)
-                        ) {
-                            if (missedCalls > 0) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.PhoneMissed,
-                                    contentDescription = "Missed Call",
-                                    tint = Color(0xFFFF453A),
-                                    modifier = Modifier.size(11.5.dp)
-                                )
-                            }
-                            if (waCount > 0) {
-                                WhatsAppIdleBadge(
-                                    badgeSize = if (badgeCount >= 3) 14.dp else 16.dp,
-                                    glyphSize = if (badgeCount >= 3) 8.5.dp else 10.dp
-                                )
-                            }
-                            if (igCount > 0) {
-                                InstagramIdleBadge(
-                                    badgeSize = if (badgeCount >= 3) 14.dp else 16.dp,
-                                    glyphSize = if (badgeCount >= 3) 8.5.dp else 10.dp
-                                )
-                            }
-                            if (btActive) {
-                                BluetoothIdleBadge(
-                                    badgeSize = if (badgeCount >= 3) 13.5.dp else 15.dp,
-                                    iconSize = if (badgeCount >= 3) 8.5.dp else 9.5.dp
-                                )
-                            } else if (locationOn) {
-                                LocationIdleBadge(
-                                    badgeSize = if (badgeCount >= 3) 13.5.dp else 15.dp,
-                                    iconSize = if (badgeCount >= 3) 8.5.dp else 9.5.dp
-                                )
-                            }
+            when {
+                badgeCount >= 2 -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(if (badgeCount >= 3) 2.dp else 3.dp)
+                    ) {
+                        if (missedCalls > 0) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.PhoneMissed,
+                                contentDescription = "Missed Call",
+                                tint = Color(0xFFFF453A),
+                                modifier = Modifier.size(11.5.dp)
+                            )
                         }
-                    }
-                    missedCalls > 0 -> {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.PhoneMissed,
-                                    contentDescription = "Missed Call",
-                                    tint = Color(0xFFFF453A),
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                if (missedCalls > 1) {
-                                    Spacer(Modifier.width(2.dp))
-                                    Text(
-                                        text = "${missedCalls.coerceAtMost(9)}",
-                                        color = Color(0xFFFF6961),
-                                        fontSize = 9.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        style = TextStyle(fontFeatureSettings = "tnum"),
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                            if (locationOn) LocationIdleBadge()
-                            if (btActive) BluetoothIdleBadge()
-                        }
-                    }
-                    waCount > 0 -> {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
+                        if (waCount > 0) {
                             WhatsAppIdleBadge(
-                                badgeSize = 18.dp,
-                                glyphSize = 11.5.dp
+                                badgeSize = if (badgeCount >= 3) 14.dp else 16.dp,
+                                glyphSize = if (badgeCount >= 3) 8.5.dp else 10.dp
                             )
-                            if (locationOn) LocationIdleBadge()
-                            if (btActive) BluetoothIdleBadge()
                         }
-                    }
-                    igCount > 0 -> {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
+                        if (igCount > 0) {
                             InstagramIdleBadge(
-                                badgeSize = 18.dp,
-                                glyphSize = 11.dp
+                                badgeSize = if (badgeCount >= 3) 14.dp else 16.dp,
+                                glyphSize = if (badgeCount >= 3) 8.5.dp else 10.dp
                             )
-                            if (locationOn) LocationIdleBadge()
-                            if (btActive) BluetoothIdleBadge()
+                        }
+                        if (btActive) {
+                            BluetoothIdleBadge(
+                                badgeSize = if (badgeCount >= 3) 13.5.dp else 15.dp,
+                                iconSize = if (badgeCount >= 3) 8.5.dp else 9.5.dp
+                            )
+                        } else if (locationOn) {
+                            LocationIdleBadge(
+                                badgeSize = if (badgeCount >= 3) 13.5.dp else 15.dp,
+                                iconSize = if (badgeCount >= 3) 8.5.dp else 9.5.dp
+                            )
                         }
                     }
-                    otherCount > 0 -> {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                GeneralNotificationIdleBadge(
-                                    badgeSize = if (otherCount > 1) 17.dp else 18.dp,
-                                    glyphSize = if (otherCount > 1) 11.dp else 12.dp
+                }
+                missedCalls > 0 -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.PhoneMissed,
+                                contentDescription = "Missed Call",
+                                tint = Color(0xFFFF453A),
+                                modifier = Modifier.size(13.dp)
+                            )
+                            if (missedCalls > 1) {
+                                Spacer(Modifier.width(2.dp))
+                                Text(
+                                    text = "${missedCalls.coerceAtMost(9)}",
+                                    color = Color(0xFFFF6961),
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                    maxLines = 1
                                 )
-                                if (otherCount > 1) {
-                                    Spacer(Modifier.width(2.5.dp))
-                                    Text(
-                                        text = if (otherCount > 9) "9+" else "$otherCount",
-                                        color = Color(0xFFE4E4EC),
-                                        fontSize = 9.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        style = TextStyle(fontFeatureSettings = "tnum"),
-                                        maxLines = 1
-                                    )
-                                }
                             }
-                            if (locationOn) LocationIdleBadge()
-                            if (btActive) BluetoothIdleBadge()
                         }
+                        if (locationOn) LocationIdleBadge()
+                        if (btActive) BluetoothIdleBadge()
                     }
-                    else -> {
-                        val battColor = when {
-                            status.batteryPercent <= 15 -> Color(0xFFFF453A)
-                            saverActive || status.batteryPercent <= 25 -> Color(0xFFFF9F0A)
-                            else -> AppleGreen
+                }
+                waCount > 0 -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        WhatsAppIdleBadge(
+                            badgeSize = 18.dp,
+                            glyphSize = 11.5.dp
+                        )
+                        if (locationOn) LocationIdleBadge()
+                        if (btActive) BluetoothIdleBadge()
+                    }
+                }
+                igCount > 0 -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        InstagramIdleBadge(
+                            badgeSize = 18.dp,
+                            glyphSize = 11.dp
+                        )
+                        if (locationOn) LocationIdleBadge()
+                        if (btActive) BluetoothIdleBadge()
+                    }
+                }
+                otherCount > 0 -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            GeneralNotificationIdleBadge(
+                                badgeSize = if (otherCount > 1) 17.dp else 18.dp,
+                                glyphSize = if (otherCount > 1) 11.dp else 12.dp
+                            )
+                            if (otherCount > 1) {
+                                Spacer(Modifier.width(2.5.dp))
+                                Text(
+                                    text = if (otherCount > 9) "9+" else "$otherCount",
+                                    color = Color(0xFFE4E4EC),
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                    maxLines = 1
+                                )
+                            }
                         }
-                        var extraRightUsed = 0
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.5.dp)
-                        ) {
-                            if (torchActive && extraRightUsed < 2) {
-                                extraRightUsed++
-                                Box(
-                                    modifier = Modifier
-                                        .size(15.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0x28FFD60A)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.FlashlightOn,
-                                        contentDescription = "Flashlight On",
-                                        tint = Color(0xFFFFD60A),
-                                        modifier = Modifier.size(9.5.dp)
-                                    )
-                                }
-                            }
-                            if (hotspotOnRight && extraRightUsed < 2) {
-                                extraRightUsed++
-                                Box(
-                                    modifier = Modifier
-                                        .size(15.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0x2634D399)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.WifiTethering,
-                                        contentDescription = "Hotspot On",
-                                        tint = Color(0xFF34D399),
-                                        modifier = Modifier.size(9.5.dp)
-                                    )
-                                }
-                            }
-                            if (locationOn && extraRightUsed < 2) {
-                                extraRightUsed++
-                                LocationIdleBadge()
-                            }
-                            if (btActive && extraRightUsed < 2) {
-                                extraRightUsed++
-                                BluetoothIdleBadge()
-                            }
+                        if (locationOn) LocationIdleBadge()
+                        if (btActive) BluetoothIdleBadge()
+                    }
+                }
+                else -> {
+                    val battColor = when {
+                        status.batteryPercent <= 15 -> Color(0xFFFF453A)
+                        saverActive || status.batteryPercent <= 25 -> Color(0xFFFF9F0A)
+                        else -> AppleGreen
+                    }
+                    var extraRightUsed = 0
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.5.dp)
+                    ) {
+                        if (torchActive && extraRightUsed < 2) {
+                            extraRightUsed++
                             Box(
-                                modifier = Modifier.size(15.dp),
+                                modifier = Modifier
+                                    .size(15.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0x28FFD60A)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                RingProgressIndicator(
-                                    progress = status.batteryPercent / 100f,
-                                    ringColor = battColor.copy(alpha = 0.88f),
-                                    trackColor = Color.White.copy(alpha = 0.14f),
-                                    strokeWidth = 1.9.dp,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .size(4.dp)
-                                        .clip(CircleShape)
-                                        .background(battColor.copy(alpha = if (isScreenOn) 0.92f else 0.7f))
+                                Icon(
+                                    imageVector = Icons.Rounded.FlashlightOn,
+                                    contentDescription = "Flashlight On",
+                                    tint = Color(0xFFFFD60A),
+                                    modifier = Modifier.size(9.5.dp)
                                 )
                             }
+                        }
+                        if (hotspotOnRight && extraRightUsed < 2) {
+                            extraRightUsed++
+                            Box(
+                                modifier = Modifier
+                                    .size(15.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0x2634D399)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.WifiTethering,
+                                    contentDescription = "Hotspot On",
+                                    tint = Color(0xFF34D399),
+                                    modifier = Modifier.size(9.5.dp)
+                                )
+                            }
+                        }
+                        if (locationOn && extraRightUsed < 2) {
+                            extraRightUsed++
+                            LocationIdleBadge()
+                        }
+                        if (btActive && extraRightUsed < 2) {
+                            extraRightUsed++
+                            BluetoothIdleBadge()
+                        }
+                        Box(
+                            modifier = Modifier.size(15.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            RingProgressIndicator(
+                                progress = status.batteryPercent / 100f,
+                                ringColor = battColor.copy(alpha = 0.88f),
+                                trackColor = Color.White.copy(alpha = 0.14f),
+                                strokeWidth = 1.9.dp,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(4.dp)
+                                    .clip(CircleShape)
+                                    .background(battColor.copy(alpha = if (isScreenOn) 0.92f else 0.7f))
+                            )
                         }
                     }
                 }
@@ -1689,20 +1683,6 @@ fun computeIdleNotifPeekHeightDp(
     val rowsDp = 42 * shown + 6 * (shown - 1).coerceAtLeast(0)
     return (66 + rowsDp + expandedExtra + overflowFooter).coerceIn(114, 392)
 }
-
-@Immutable
-private data class IdleRightBadgesKey(
-    val missedCalls: Int,
-    val waCount: Int,
-    val igCount: Int,
-    val otherCount: Int,
-    val torchActive: Boolean,
-    val hotspotOnRight: Boolean,
-    val locationOn: Boolean,
-    val btActive: Boolean,
-    val saverActive: Boolean,
-    val batteryBucket: Int
-)
 
 private fun formatRelativeNotifAge(postTimeMs: Long): String {
     if (postTimeMs <= 0L) return "now"
@@ -2121,7 +2101,7 @@ fun IdleNotificationPeekContent(
                                                     cleanRunSender.equals("Me", ignoreCase = true)
 
                                                 if (isGroup && cleanRunSender.isNotBlank()) {
-                                                    val railColor = senderHighlightColor(cleanRunSender)
+                                                    val railColor = notificationAppAccent(item.packageName, senderHighlightColor(cleanRunSender))
                                                     Row(
                                                         modifier = Modifier
                                                             .fillMaxWidth()

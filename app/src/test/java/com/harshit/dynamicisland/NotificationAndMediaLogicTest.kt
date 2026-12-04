@@ -665,7 +665,7 @@ class NotificationAndMediaLogicTest {
         assertEquals(98f, com.harshit.dynamicisland.engine.IdleStatusRepository.computeIdlePillWidthDp(64, true, waOnly, false), 0.01f)
         assertEquals(98f, com.harshit.dynamicisland.engine.IdleStatusRepository.computeIdlePillWidthDp(64, true, igOnly, false), 0.01f)
         assertEquals(116f, com.harshit.dynamicisland.engine.IdleStatusRepository.computeIdlePillWidthDp(64, true, dualWaIg, false), 0.01f)
-        assertEquals(128f, com.harshit.dynamicisland.engine.IdleStatusRepository.computeIdlePillWidthDp(64, true, tripleAlerts, false), 0.01f)
+        assertEquals(134f, com.harshit.dynamicisland.engine.IdleStatusRepository.computeIdlePillWidthDp(64, true, tripleAlerts, false), 0.01f)
         // Calibration & disabled mode keep user's exact manual width
         assertEquals(64f, com.harshit.dynamicisland.engine.IdleStatusRepository.computeIdlePillWidthDp(64, false, dualWaIg, false), 0.01f)
         assertEquals(64f, com.harshit.dynamicisland.engine.IdleStatusRepository.computeIdlePillWidthDp(64, true, dualWaIg, true), 0.01f)
@@ -743,7 +743,7 @@ class NotificationAndMediaLogicTest {
             instagramUnreadCount = 1
         )
         assertEquals(
-            108f,
+            110f,
             com.harshit.dynamicisland.engine.IdleStatusRepository.computeIdlePillWidthDp(64, true, adbWifiIdle, false),
             0.01f
         )
@@ -786,7 +786,7 @@ class NotificationAndMediaLogicTest {
             isLocationEnabled = true
         )
         assertEquals(
-            130f,
+            148f,
             com.harshit.dynamicisland.engine.IdleStatusRepository.computeIdlePillWidthDp(64, true, hotspotLocation, false),
             0.01f
         )
@@ -1311,4 +1311,36 @@ class NotificationAndMediaLogicTest {
         ), showInlineReplyBox = false)
         assertTrue(longExpandedH in 180..368)
     }
+    @Test
+    fun singleGroupAlertKeepsConversationAndSenderSeparate() {
+        val group = NotificationExtractor.extractTextFromExtras(
+            rawTitle = "Project chat",
+            rawText = "Nina: @Alex ready",
+            bigText = null,
+            inboxLines = null,
+            appName = "WhatsApp",
+            pkg = "com.whatsapp",
+            conversationTitle = "Project chat"
+        )
+        assertEquals("Project chat", group?.conversationTitle)
+        assertEquals("Nina", group?.senderName)
+        assertEquals("@Alex ready", group?.messageBody)
+    }
+
+    @Test
+    fun completedOngoingUploadIsNoLongerActive() {
+        val transfer = LiveActivityExtractor.classifyActiveTransfer(
+            pkg = "com.instagram.android",
+            category = android.app.Notification.CATEGORY_PROGRESS,
+            flags = android.app.Notification.FLAG_ONGOING_EVENT,
+            maxProgress = 100,
+            curProgress = 100,
+            isIndeterminate = false,
+            hasMessagingStyle = false,
+            title = "Story uploading",
+            text = "100%"
+        )
+        assertEquals(LiveActivityExtractor.TransferDirection.NONE, transfer)
+    }
+
 }

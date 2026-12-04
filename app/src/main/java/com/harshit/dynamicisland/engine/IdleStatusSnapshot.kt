@@ -308,7 +308,9 @@ object IdleStatusRepository {
         baseIdleWidthDp: Int,
         showIdleAmbientStatus: Boolean,
         status: IdleStatusSnapshot,
-        isCalibrating: Boolean
+        isCalibrating: Boolean,
+        cutoutClearDp: Float = 28f,
+        cutoutOffsetDp: Float = 0f
     ): Float {
         if (isCalibrating || !showIdleAmbientStatus) {
             return baseIdleWidthDp.toFloat()
@@ -345,6 +347,18 @@ object IdleStatusRepository {
             else -> 0f
         }
         val minWidth = (rightBase + leftExtra).coerceAtMost(168f)
-        return maxOf(baseIdleWidthDp.toFloat(), minWidth)
+        val hasEnvironmentBadge = status.isBluetoothAudioConnected || status.isLocationEnabled
+        val rightWidth = when {
+            activeRightBadges == 3 -> 44f + if (hasEnvironmentBadge) 16f else 0f
+            activeRightBadges == 2 -> 35f + if (hasEnvironmentBadge) 18f else 0f
+            status.totalUnreadCount > 0 -> (if (hasRightCount) 34f else 18f) +
+                btUnreadExtra + locUnreadExtra
+            else -> 15f + hasRightEnvIcons.coerceAtMost(2) * 18f
+        }
+        val requiredWidth = cutoutClearDp + 2f * (9f + maxOf(
+            (18f + leftExtra) - cutoutOffsetDp,
+            rightWidth + cutoutOffsetDp
+        ))
+        return maxOf(baseIdleWidthDp.toFloat(), minWidth, requiredWidth)
     }
 }

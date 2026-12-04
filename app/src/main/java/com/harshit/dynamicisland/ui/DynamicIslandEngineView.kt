@@ -304,7 +304,7 @@ fun computeCompactNotificationGeometry(
     } else {
         cleanCompactSender.length.coerceIn(2, 10)
     }
-    val leftWingDp = (22f + (senderLen * 5.6f)).coerceIn(36f, 76f)
+    val leftWingDp = (22f + maxOf(senderLen, if (isRedacted) 0 else payload?.conversationTitle.orEmpty().length.coerceAtMost(16)) * 5.6f).coerceIn(36f, 106f)
 
     val rightWingDp = when {
         isRedacted -> 72f
@@ -313,11 +313,11 @@ fun computeCompactNotificationGeometry(
         else -> (rawMsg.length.coerceIn(2, 18) * 5.5f).coerceIn(16f, 96f)
     }
 
-    val safeCutoutDp = (cutoutClearDp + 2f).coerceIn(30f, 50f)
+    val safeCutoutDp = cutoutClearDp + 2f
     val wingMax = maxOf(leftWingDp, rightWingDp)
     val unscaledWidth = 2f * wingMax + safeCutoutDp + 16f
-    val minActive = maxOf(minIdleWidthDp + 16f, 142f)
-    val maxActive = if (hasOtp) 280f else 262f
+    val minActive = maxOf(minIdleWidthDp + 16f, 100f)
+    val maxActive = maxOf(minActive, if (hasOtp) 268f else 254f)
     // Strict punch-hole symmetry (shiftXDp = 0f) so compact alert sits cleanly centered
     return CompactNotificationGeometry(
         widthDp = (unscaledWidth * clampedScale).coerceIn(minActive, maxActive),
@@ -368,7 +368,8 @@ fun computeCompactPillWidthDp(
         kind == ActivityKind.SYSTEM_EVENT -> (168f * clampedScale.coerceIn(0.88f, 1.20f)).coerceIn(150f, 212f)
         kind == ActivityKind.CHARGING -> (96f * clampedScale.coerceIn(0.94f, 1.16f)).coerceIn(94f, 118f)
         kind == ActivityKind.LIVE_ACTIVITY && activity?.content?.livePayload?.isTransfer == true ->
-            (204f * clampedScale.coerceIn(0.88f, 1.18f)).coerceIn(182f, 248f)
+            ((125f + activity.content.appName.length.coerceIn(4, 18) * 6f) *
+                clampedScale.coerceIn(0.90f, 1.15f)).coerceIn(150f, 246f)
         kind == ActivityKind.LIVE_ACTIVITY -> (188f * clampedScale.coerceIn(0.85f, 1.22f)).coerceIn(164f, 240f)
         kind == ActivityKind.NOTIFICATION -> (238f * clampedScale).coerceIn(196f, 320f)
         else -> (170f * clampedScale.coerceIn(0.88f, 1.20f)).coerceIn(150f, 214f)
@@ -403,6 +404,7 @@ private fun resolvePillSlotGeometry(
     dimensions: IslandDimensions,
     compactScale: Float,
     cutoutClearDp: Float = 36f,
+    cutoutOffsetDp: Float = 0f,
     hasCarouselDots: Boolean = false,
     idlePeekExpandedKey: String? = null,
     screenWidthDp: Int = 392
@@ -453,7 +455,9 @@ private fun resolvePillSlotGeometry(
                 baseIdleWidthDp = dimensions.idleWidth,
                 showIdleAmbientStatus = showIdleAmbientStatus,
                 status = idleStatus,
-                isCalibrating = isCalibrating
+                isCalibrating = isCalibrating,
+                cutoutClearDp = cutoutClearDp,
+                cutoutOffsetDp = cutoutOffsetDp - dimensions.xOffset
             ).dp
             PillSlotGeometry(
                 width = w,
@@ -706,6 +710,11 @@ fun DynamicIslandEngineView(
     val context = LocalContext.current
     val view = LocalView.current
     val density = LocalDensity.current.density
+    val refreshRateHz = remember(view.display?.refreshRate) {
+        view.display?.refreshRate?.takeIf { it.isFinite() && it >= 30f } ?: 60f
+    }
+    val motionStiffness = if (refreshRateHz >= 90f) 560f else 430f
+    val motionDamping = if (refreshRateHz >= 90f) 0.86f else 0.94f
     val screenWidthDp = LocalConfiguration.current.screenWidthDp.coerceAtLeast(280)
     val interactionSource = remember { MutableInteractionSource() }
     var isTouchedDown by remember { mutableStateOf(false) }
@@ -791,6 +800,7 @@ fun DynamicIslandEngineView(
         dimensions = dimensions,
         compactScale = compactScale,
         cutoutClearDp = cutoutBounds.clearZoneDp,
+        cutoutOffsetDp = cutoutBounds.centerOffsetDp,
         hasCarouselDots = showCarouselDots,
         idlePeekExpandedKey = idlePeekState.expandedKey,
         screenWidthDp = screenWidthDp
@@ -892,7 +902,7 @@ fun DynamicIslandEngineView(
         jiggleAnim.snapTo(if (effectiveExpanded) 0.24f else -0.18f)
         jiggleAnim.animateTo(
             targetValue = 0f,
-            animationSpec = spring(dampingRatio = 0.76f, stiffness = 500f)
+            animationSpec = spring(dampingRatio = motionDamping, stiffness = motionStiffness)
         )
     }
 
@@ -924,7 +934,7 @@ fun DynamicIslandEngineView(
     val dragAnimSpec = if (anyDragging || !isHardwareScreenOn || animatorScale <= 0f) {
         snap<Float>()
     } else {
-        spring(dampingRatio = 0.70f, stiffness = 480f)
+        spring(dampingRatio = motionDamping, stiffness = motionStiffness)
     }
     val smoothDragXState = animateFloatAsState(targetValue = rawDragX, animationSpec = dragAnimSpec, label = "smoothDragX")
     val smoothDragYState = animateFloatAsState(targetValue = rawDragY, animationSpec = dragAnimSpec, label = "smoothDragY")
@@ -965,10 +975,11 @@ fun DynamicIslandEngineView(
         }
     }
 
-    val holeSizeDp = (cutoutBounds.widthDp - 9f).coerceIn(10f, 14f)
+    val holeSizeDp = if (cutoutBounds.hasCutout) cutoutBounds.widthDp else 13f
+    val holeHeightDp = if (cutoutBounds.hasCutout) cutoutBounds.heightDp else holeSizeDp
     val holeX = cutoutBounds.centerOffsetDp
     val holeCenterY = (cutoutBounds.bottomDp - cutoutBounds.widthDp * 0.56f).coerceIn(14f, 24f)
-    val holeY = (holeCenterY - holeSizeDp / 2f).coerceAtLeast(8f)
+    val holeY = if (cutoutBounds.hasCutout) cutoutBounds.topDp else (holeCenterY - holeSizeDp / 2f).coerceAtLeast(8f)
     val isQuickDialDragging = isQuickDialOpen && quickDialState.isDragging
     val quickDialDyDp = quickDialState.pointerDyDp
 
@@ -1178,11 +1189,9 @@ fun DynamicIslandEngineView(
     val showAdaptiveAura = !isCallEndedPill && allowLiquidHere
 
     // Keep base pill surface identical to Idle across compact/expanded so user's chosen theme never washes out
-    val pillSurfaceColor = when {
-        isCallEndedPill -> Color.Black
-        theme == IslandTheme.GLASS -> Color(0xFF080A0F)
-        else -> Color.Black
-    }
+    // The capsule itself stays opaque black for the familiar Dynamic Island silhouette.
+    // Theme and app accents continue through the rim and aura layers.
+    val pillSurfaceColor = Color.Black
     val animatedSurfaceState = animateColorAsState(targetValue = pillSurfaceColor, animationSpec = colorMorphSpec, label = "surfaceMorph")
 
     val topBevelColors = remember(theme, customAccent) {
@@ -1236,7 +1245,7 @@ fun DynamicIslandEngineView(
     pillShapeState.effectiveExpanded = effectiveExpanded
     pillShapeState.isQuickDialDragging = isQuickDialDragging
     pillShapeState.quickDialDyDp = quickDialDyDp
-    pillShapeState.holeSizeDp = holeSizeDp
+    pillShapeState.holeSizeDp = holeHeightDp
     val dynamicPillShape = remember(widthAnim, heightAnim, radiusAnim, punchCollapseAnim, smoothDragYState) {
         DynamicPillShape {
             val p = if (pillShapeState.awaitingWakeSnap) 1f else punchCollapseAnim.value.coerceIn(0f, 1f)
@@ -1251,7 +1260,7 @@ fun DynamicIslandEngineView(
             val normalR = radiusAnim.value.coerceIn(6f, normalH / 2f)
             val hole = pillShapeState.holeSizeDp
             val renderH = lerpScalar(normalH, hole, heightT)
-            val renderR = lerpScalar(normalR, hole / 2f, heightT).coerceIn(6f, renderH / 2f)
+            val renderR = lerpScalar(normalR, hole / 2f, heightT).coerceIn(0f, renderH / 2f)
             renderR * this.density
         }
     }
@@ -1259,10 +1268,12 @@ fun DynamicIslandEngineView(
     val isPersistent = primaryActivity?.persistent == true
     val isPrimaryNull = primaryActivity == null
 
-    val shouldShowBubble = !isAnySpecialOpen && uiMode == UiMode.COLLAPSED && secondaryActivity != null && targetVisible
+    val bubbleFits = targetWidth.value / 2f + shiftXDp + 38f <= screenWidthDp * 0.36f
+    val shouldShowBubble = !isAnySpecialOpen && uiMode == UiMode.COLLAPSED &&
+        secondaryActivity != null && targetVisible && bubbleFits
     var cachedSecondary by remember { mutableStateOf<IslandActivity?>(null) }
-    LaunchedEffect(secondaryActivity) {
-        if (secondaryActivity != null) {
+    LaunchedEffect(secondaryActivity, shouldShowBubble) {
+        if (shouldShowBubble && secondaryActivity != null) {
             cachedSecondary = secondaryActivity
         }
     }
@@ -1342,7 +1353,7 @@ fun DynamicIslandEngineView(
                         val normalW = (widthAnim.value + elasticW).coerceAtLeast(48f)
                         val normalH = (heightAnim.value + elasticH).coerceAtLeast(28f)
                         val wPx = (lerpScalar(normalW, holeSizeDp, widthT) * density).roundToInt().coerceAtLeast(1)
-                        val hPx = (lerpScalar(normalH, holeSizeDp, heightT) * density).roundToInt().coerceAtLeast(1)
+                        val hPx = (lerpScalar(normalH, holeHeightDp, heightT) * density).roundToInt().coerceAtLeast(1)
                         val placeable = measurable.measure(
                             constraints.copy(minWidth = wPx, maxWidth = wPx, minHeight = hPx, maxHeight = hPx)
                         )
@@ -1377,8 +1388,8 @@ fun DynamicIslandEngineView(
                         )
                         val normalH = (heightAnim.value + elasticH).coerceAtLeast(28f)
                         val normalR = radiusAnim.value.coerceIn(6f, normalH / 2f)
-                        val renderH = lerpScalar(normalH, holeSizeDp, heightT)
-                        val renderR = lerpScalar(normalR, holeSizeDp / 2f, heightT).coerceIn(6f, renderH / 2f)
+                        val renderH = lerpScalar(normalH, holeHeightDp, heightT)
+                        val renderR = lerpScalar(normalR, holeSizeDp / 2f, heightT).coerceIn(0f, renderH / 2f)
                         val corner = CornerRadius(renderR * density)
                         val rimAlpha = (1f - (widthT * 1.45f)).coerceIn(0f, 1f)
 
@@ -1421,11 +1432,11 @@ fun DynamicIslandEngineView(
                                     )
                                 } else {
                                     Brush.verticalGradient(
-                                        colors = listOf(Color(0x28FFFFFF), Color(0x18FFFFFF))
+                                        colors = listOf(Color(0x52FFFFFF), Color(0x1AFFFFFF), Color(0x10FFFFFF))
                                     )
                                 }
                                 theme == IslandTheme.CLASSIC && customAccent == null -> Brush.verticalGradient(
-                                    colors = listOf(Color(0x4CFFFFFF), Color(0x34FFFFFF))
+                                    colors = listOf(Color(0x66FFFFFF), Color(0x2EFFFFFF), Color(0x18FFFFFF))
                                 )
                                 theme == IslandTheme.GLASS -> Brush.verticalGradient(
                                     colors = listOf(
@@ -2045,6 +2056,7 @@ fun DynamicIslandEngineView(
                             dimensions = dimensions,
                             compactScale = compactScale,
                             cutoutClearDp = cutoutBounds.clearZoneDp,
+                            cutoutOffsetDp = cutoutBounds.centerOffsetDp,
                             hasCarouselDots = showCarouselDots,
                             idlePeekExpandedKey = idlePeekState.expandedKey,
                             screenWidthDp = screenWidthDp
@@ -2353,7 +2365,7 @@ fun DynamicIslandEngineView(
             }
         }
 
-            val bubbleDisplay = secondaryActivity ?: cachedSecondary
+            val bubbleDisplay = if (shouldShowBubble) secondaryActivity else cachedSecondary
             if (bubbleDisplay != null) {
                 Box(
                     modifier = Modifier

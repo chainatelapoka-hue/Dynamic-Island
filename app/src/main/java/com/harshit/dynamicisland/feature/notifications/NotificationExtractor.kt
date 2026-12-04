@@ -508,7 +508,8 @@ object NotificationExtractor {
         inboxLines: List<String>?,
         appName: String,
         pkg: String = "",
-        subText: String? = null
+        subText: String? = null,
+        conversationTitle: String? = null
     ): ExtractedText? {
         val isInstagram = pkg.contains("instagram", ignoreCase = true) ||
             appName.equals("Instagram", ignoreCase = true)
@@ -523,6 +524,11 @@ object NotificationExtractor {
         } else {
             ""
         }
+        val isWhatsApp = pkg == "com.whatsapp" || pkg == "com.whatsapp.w4b"
+        val hintedGroup = conversationTitle?.takeIf { it.isNotBlank() }
+            ?: stripGroupCountSuffix(rawTitle).takeIf {
+                isWhatsApp && (extractTrailingMessageCount(rawTitle) ?: 0) > 1
+            }
         val baseTitleStripped = stripGroupCountSuffix(rawTitle)
         val (titleNoAccount, accFromTitle) = stripMultiAccountPrefix(baseTitleStripped, detectedAccount, isInstagram)
         if (accFromTitle.isNotBlank()) detectedAccount = accFromTitle
@@ -568,7 +574,8 @@ object NotificationExtractor {
             splitEmbeddedSenderPrefix(
                 rawText = rawBody,
                 preferredSender = fallbackSender,
-                appName = appName
+                appName = appName,
+                convTitle = stripGroupCountSuffix(hintedGroup)
             )
         } else {
             fallbackSender to rawBody
@@ -585,19 +592,17 @@ object NotificationExtractor {
             emptyList()
         }
 
-        val cleanGroupConv = if (parsedMessages.isNotEmpty() &&
-            cleanTitle.isNotBlank() &&
-            !cleanTitle.equals(appName, ignoreCase = true) &&
-            !cleanTitle.equals(detectedAccount, ignoreCase = true) &&
-            !COUNT_ONLY_LABEL_REGEX.matches(stripGroupCountSuffix(cleanTitle))
-        ) {
-            val stripped = stripMultiAccountPrefix(stripGroupCountSuffix(cleanTitle), detectedAccount, isInstagram).first
-            val distinctSenders = parsedMessages.map { it.sender.lowercase() }.distinct()
-            val isGroup = stripped.isNotBlank() && (
-                distinctSenders.size > 1 ||
-                    distinctSenders.any { !it.equals(stripped, ignoreCase = true) }
-                )
-            if (isGroup) stripped else ""
+        val latest = finalMessages.lastOrNull()
+        val canInferGroup = !hintedGroup.isNullOrBlank() || parsedMessages.isNotEmpty()
+        val cleanGroupConv = if (canInferGroup && !cleanTitle.equals(detectedAccount, ignoreCase = true)) {
+            resolveMessagingTitles(
+                convTitle = hintedGroup,
+                fallbackTitle = cleanTitle,
+                latestSender = latest?.sender ?: singleSender,
+                extractedCount = finalMessages.size,
+                distinctSendersCount = finalMessages.map { it.sender.lowercase() }.distinct().size,
+                appName = appName
+            ).conversationTitle
         } else {
             ""
         }
@@ -617,11 +622,7 @@ object NotificationExtractor {
         )
 
         return ExtractedText(
-            senderName = if (cleanGroupConv.isNotBlank()) {
-                parsedMessages.last().sender
-            } else {
-                singleSender
-            },
+            senderName = latest?.sender ?: singleSender,
             messageBody = body,
             conversationTitle = cleanGroupConv,
             messageCount = inferredCount,
@@ -805,7 +806,7 @@ object NotificationExtractor {
                         recentMessages.map { "${it.sender}: ${it.text}" }
                 )
                 return ExtractedText(
-                    senderName = resolved.latestSender,
+                    senderName = last.sender.ifBlank { resolved.latestSender },
                     messageBody = last.text,
                     conversationTitle = resolved.conversationTitle,
                     messageCount = maxOf(resolved.messageCount, suffixCount),
@@ -822,7 +823,9 @@ object NotificationExtractor {
         val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
             ?.mapNotNull { it?.toString() }
 
-        return extractTextFromExtras(rawTitle, rawText, bigText, lines, appName, pkg, rawSub)
+        val conversation = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()
+            ?.takeIf { !isInstagram || extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION) }
+        return extractTextFromExtras(rawTitle, rawText, bigText, lines, appName, pkg, rawSub, conversation)
     }
 
     fun sendQuickReply(context: Context, payload: NotificationPayload, replyText: String): Boolean {

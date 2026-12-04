@@ -666,6 +666,17 @@ class IslandOverlayService : Service() {
                     )
                     if (detected.hasCutout && v.width >= displayWidthPx / 2) {
                         _cutoutBoundsFlow.value = detected
+                        val appearance = config.appearanceFlow.value
+                        if (!appearance.hasManualCalibration) {
+                            config.saveDimensions(
+                                CutoutHelper.computeAutoDimensions(
+                                    bounds = detected,
+                                    screenWidthDp = screenWidthDp.toFloat(),
+                                    anchorMode = appearance.cutoutAnchorMode
+                                ),
+                                markManualCalibration = false
+                            )
+                        }
                     }
                 }
                 insets

@@ -21,7 +21,7 @@ fun CutoutSplitRow(
     pillShiftXDp: Float,
     modifier: Modifier = Modifier,
     horizontalPadding: Dp = 12.dp,
-    extraClearPaddingDp: Float = 4f,
+    extraClearPaddingDp: Float = 0f,
     leftContent: @Composable () -> Unit,
     rightContent: @Composable () -> Unit
 ) {
@@ -34,17 +34,15 @@ fun CutoutSplitRow(
         val padPx = horizontalPadding.roundToPx()
         val clearWidthPx = ((cutoutBounds.clearZoneDp + extraClearPaddingDp) * density)
             .roundToInt()
-            .coerceIn(0, (totalW - padPx * 2).coerceAtLeast(0))
+            .coerceAtLeast(0)
 
         // Camera center in container local px: center + (cutoutOffset - pillShift)
         val camOffsetPx = ((cutoutBounds.centerOffsetDp - pillShiftXDp) * density).roundToInt()
         val camCenterX = (totalW / 2) + camOffsetPx
-        val gapBufferPx = (4.dp).roundToPx()
+        val gapBufferPx = 1.dp.roundToPx()
 
-        val minHoleLeft = (padPx + gapBufferPx).coerceAtMost(totalW)
-        val maxHoleLeft = (totalW - padPx - gapBufferPx - clearWidthPx).coerceAtLeast(minHoleLeft)
-        val holeLeftX = (camCenterX - clearWidthPx / 2).coerceIn(minHoleLeft, maxHoleLeft)
-        val holeRightX = (holeLeftX + clearWidthPx).coerceAtMost(totalW - padPx)
+        val holeLeftX = (camCenterX - clearWidthPx / 2).coerceIn(0, totalW)
+        val holeRightX = (camCenterX - clearWidthPx / 2 + clearWidthPx).coerceIn(0, totalW)
 
         val leftAvailW = (holeLeftX - padPx - gapBufferPx).coerceAtLeast(0)
         val rightAvailW = (totalW - padPx - holeRightX - gapBufferPx).coerceAtLeast(0)
@@ -59,12 +57,12 @@ fun CutoutSplitRow(
         layout(totalW, totalH) {
             leftPlaceable?.let { p ->
                 val y = ((totalH - p.height) / 2).coerceAtLeast(0)
-                p.placeRelative(padPx, y)
+                p.place(padPx, y)
             }
             rightPlaceable?.let { p ->
                 val y = ((totalH - p.height) / 2).coerceAtLeast(0)
-                val x = (totalW - padPx - p.width).coerceAtLeast(holeRightX + gapBufferPx)
-                p.placeRelative(x, y)
+                val x = (totalW - padPx - p.width).coerceAtLeast(0)
+                p.place(x, y)
             }
         }
     }
