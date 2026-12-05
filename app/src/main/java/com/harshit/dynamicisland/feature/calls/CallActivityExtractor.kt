@@ -156,7 +156,8 @@ object CallActivityExtractor {
             null
         }
 
-        val rawTitle = callPerson?.name?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+        val callPersonName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) callPerson?.name?.toString() else null
+        val rawTitle = callPersonName?.trim()?.takeIf { it.isNotEmpty() }
             ?: extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim()
             ?: appName
         val rawText = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
