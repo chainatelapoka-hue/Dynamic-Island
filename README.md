@@ -6,7 +6,7 @@
 
 [![Android CI](https://github.com/hrxhit/Dynamic-Island/actions/workflows/android.yml/badge.svg)](https://github.com/hrxhit/Dynamic-Island/actions/workflows/android.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-30D158.svg)](LICENSE)
-![Min SDK](https://img.shields.io/badge/API-28%2B%20(Android%209%E2%80%9314%2B)-0A84FF)
+![Min SDK](https://img.shields.io/badge/API-24%2B%20(Android%207%E2%80%9314%2B)-0A84FF)
 ![Offline Only](https://img.shields.io/badge/Network-Zero%20INTERNET%20Permission-111315)
 
 A fluid, cutout-aware Dynamic Island experience for Android built with Kotlin and Jetpack Compose. Engineered for hardware punch-holes (**center, left, or right**), **100% offline** with **zero `INTERNET` permission** — your notifications, OTPs, clipboard items, calls, and preferences never leave your phone.
@@ -119,7 +119,7 @@ When installing an APK outside the Play Store on Android 13 or newer, **Notifica
 
 ### Prerequisites
 - JDK 17
-- Android SDK Platform 34 (`compileSdk = 34`, `minSdk = 28`)
+- Android SDK Platform 34 (`compileSdk = 34`, `minSdk = 24`)
 
 ### Debug Build & Tests
 ```bash
