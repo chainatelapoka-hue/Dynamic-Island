@@ -120,7 +120,7 @@ object IslandHaptics {
             app.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
         }
         cachedVibrator = v
-        cachedHasAmplitudeControl = v?.hasAmplitudeControl() == true
+        cachedHasAmplitudeControl = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && v?.hasAmplitudeControl() == true
         return v
     }
 

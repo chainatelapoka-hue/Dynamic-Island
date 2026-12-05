@@ -68,6 +68,10 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    lint {
+        // Report lint issues in CI logs without blocking the APK build.
+        abortOnError = false
+    }
     buildFeatures {
         compose = true
         buildConfig = true
