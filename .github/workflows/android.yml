@@ -57,4 +57,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/*.apk
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('y5-build-{0}', github.run_number) }}
+          target_commitish: ${{ github.sha }}
           generate_release_notes: true
