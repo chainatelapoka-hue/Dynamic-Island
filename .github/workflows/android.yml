@@ -33,13 +33,13 @@ jobs:
       - name: Run unit tests, lint, and debug build
         run: ./gradlew testDebugUnitTest lintDebug assembleDebug
 
-      - name: Build unsigned release APK (Android 7+ / Y5)
+      - name: Build release APK (signed, installable; Android 7+ / Y5)
         run: ./gradlew assembleRelease
 
       - name: Upload release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dynamic-island-release-unsigned
+          name: dynamic-island-release
           path: app/build/outputs/apk/release/*.apk
 
   release:
@@ -50,7 +50,7 @@ jobs:
       - name: Download release APK
         uses: actions/download-artifact@v4
         with:
-          name: dynamic-island-release-unsigned
+          name: dynamic-island-release
           path: dist
 
       - name: Create GitHub Release
